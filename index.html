@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>القناص بيرد - 100 عصفور</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Cairo', sans-serif;
+            background-color: #0f172a;
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+        .btn-3d {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.08);
+            border-radius: 10px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.5);
+            border-radius: 10px;
+        }
+        #toastContainer {
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <canvas id="gameCanvas" class="block w-full h-full cursor-pointer"></canvas>
+
+    <!-- HUD Overlay -->
+    <div class="absolute inset-0 pointer-events-none flex flex-col justify-between p-3 sm:p-5 z-10">
+        <div class="flex items-start justify-between w-full gap-2">
+            <div class="flex flex-col gap-2 pointer-events-auto">
+                <div class="glass rounded-2xl px-3.5 py-1.5 flex items-center gap-2 text-white shadow-lg border border-yellow-400/50">
+                    <i class="fa-solid fa-coins text-yellow-400 text-lg animate-pulse"></i>
+                    <span id="hudCoins" class="font-extrabold text-lg text-yellow-300">0</span>
+                </div>
+                <div class="glass rounded-xl px-3 py-1 flex items-center gap-2 text-white text-xs sm:text-sm shadow">
+                    <i class="fa-solid fa-trophy text-amber-400"></i>
+                    <span>الأعلى: <strong id="hudBest" class="text-amber-300">0</strong></span>
+                </div>
+                <div id="powerStatusHud" class="hidden glass rounded-xl px-3 py-1 items-center gap-2 text-white text-xs shadow border border-cyan-400/50">
+                    <i class="fa-solid fa-bolt text-cyan-300"></i>
+                    <span id="powerStatusText" class="font-bold text-cyan-200">القدرة نشطة</span>
+                </div>
+            </div>
+
+            <div id="liveScoreContainer" class="hidden flex-col items-center">
+                <div id="liveScore" class="text-5xl sm:text-6xl font-black text-white drop-shadow-[0_4px_4px_rgba(0,0,0,0.65)] leading-none">0</div>
+                <div class="mt-1 glass rounded-full px-3 py-0.5 text-yellow-300 text-xs font-bold flex items-center gap-1 shadow">
+                    <i class="fa-solid fa-coins text-[11px]"></i>
+                    <span id="runCoins">0</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 pointer-events-auto flex-wrap justify-end">
+                <button id="btnOpenShop" type="button" class="glass hover:bg-white/20 text-white rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-lg btn-3d border border-amber-400/40">
+                    <i class="fa-solid fa-store text-amber-300"></i>
+                    <span class="hidden sm:inline">المتجر (100)</span>
+                </button>
+                <button id="btnOpenThemesShop" type="button" class="glass hover:bg-white/20 text-white rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-lg btn-3d border border-emerald-400/40">
+                    <i class="fa-solid fa-palette text-emerald-300"></i>
+                    <span class="hidden sm:inline">الخلفيات والأعمدة</span>
+                </button>
+                <button id="btnOpenLeaderboard" type="button" class="glass hover:bg-white/20 text-white rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-lg btn-3d border border-sky-400/40">
+                    <i class="fa-solid fa-earth-americas text-sky-300"></i>
+                    <span class="hidden sm:inline">العالمية</span>
+                </button>
+                <button id="btnShareMobile" type="button" class="glass hover:bg-white/20 text-white rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-lg btn-3d border border-lime-400/40">
+                    <i class="fa-solid fa-share-nodes text-lime-300"></i>
+                    <span class="hidden sm:inline">مشاركة</span>
+                </button>
+                <button id="btnToggleMute" type="button" class="glass hover:bg-white/20 text-white rounded-2xl w-10 h-10 flex items-center justify-center shadow-lg btn-3d">
+                    <i id="muteIcon" class="fa-solid fa-volume-high text-base"></i>
+                </button>
+                <label for="gameOverAudioInput" class="glass hover:bg-white/20 text-white rounded-2xl px-3 py-2 text-xs font-bold flex items-center gap-1.5 shadow-lg btn-3d border border-rose-400/50 cursor-pointer">
+                    <span>🔊</span>
+                    <span class="hidden md:inline">صوت الخسارة (5ث)</span>
+                </label>
+                <input id="gameOverAudioInput" type="file" accept="audio/*" class="hidden">
+            </div>
+        </div>
+    </div>
+
+    <!-- START Screen -->
+    <div id="startScreen" class="absolute inset-0 flex flex-col items-center justify-center p-4 z-20 pointer-events-none">
+        <div class="flex flex-col items-center text-center pointer-events-auto max-w-md w-full">
+            <h1 class="text-4xl sm:text-5xl font-black text-white drop-shadow-[0_4px_0_rgba(0,0,0,0.6)] mb-2">
+                القناص <span class="text-amber-300">بيرد</span>
+            </h1>
+            <p class="text-white/95 font-bold text-sm sm:text-base drop-shadow mb-4">
+                اجمع 100 عصفور أسطوري وتصدر العالم!
+            </p>
+
+            <div class="glass rounded-2xl px-4 py-2.5 mb-4 flex items-center gap-3 text-white shadow-xl border border-amber-400/40 w-full max-w-xs">
+                <canvas id="startBirdPreview" width="60" height="60" class="w-14 h-14 shrink-0"></canvas>
+                <div class="text-right overflow-hidden">
+                    <div class="text-[11px] text-slate-300">العصفور المختار</div>
+                    <div id="startBirdName" class="font-bold text-amber-300 text-sm truncate">الطير الأخضر الأصلي</div>
+                    <div id="startBirdPower" class="text-[11px] text-cyan-300 font-bold truncate">توازن كلاسيكي</div>
+                </div>
+            </div>
+
+            <div class="glass rounded-2xl p-1.5 mb-5 flex items-center justify-center gap-1.5 shadow-lg flex-wrap">
+                <button data-diff="easy" type="button" class="diff-btn px-3 py-1.5 rounded-xl text-xs font-bold transition text-white hover:bg-white/10">سهل</button>
+                <button data-diff="medium" type="button" class="diff-btn px-3 py-1.5 rounded-xl text-xs font-bold transition bg-sky-500 text-white shadow">متوسط</button>
+                <button data-diff="hard" type="button" class="diff-btn px-3 py-1.5 rounded-xl text-xs font-bold transition text-white hover:bg-white/10">صعب</button>
+                <button data-diff="legendary" type="button" class="diff-btn px-3 py-1.5 rounded-xl text-xs font-bold transition text-amber-300 hover:bg-white/10">أسطوري (3x💰)</button>
+            </div>
+
+            <button id="btnStartPlay" type="button" class="bg-gradient-to-b from-lime-400 to-green-600 hover:from-lime-300 hover:to-green-500 text-white font-black text-2xl px-12 py-3.5 rounded-3xl shadow-[0_6px_0_#14532d] btn-3d mb-4 flex items-center gap-3 border-2 border-lime-200">
+                <i class="fa-solid fa-play"></i>
+                <span>ابدأ اللعب</span>
+            </button>
+
+            <div class="flex items-center gap-2 flex-wrap justify-center mb-3">
+                <label for="gameOverAudioInput" class="glass hover:bg-white/20 text-rose-200 hover:text-white font-bold text-xs px-4 py-1.5 rounded-full border border-rose-400/50 cursor-pointer transition flex items-center gap-2 shadow">
+                    <span>🔊 اختر صوت الخسارة (5ث)</span>
+                    <span id="customAudioBadge" class="text-[10px] bg-rose-500/40 px-2 py-0.5 rounded-full">الافتراضي</span>
+                </label>
+                <button id="btnTestGameOverAudio" type="button" class="glass hover:bg-white/20 text-amber-200 hover:text-white font-bold text-xs px-4 py-1.5 rounded-full border border-amber-400/50 cursor-pointer transition flex items-center gap-2 shadow">
+                    <span>▶️ تجربة الصوت (5ث)</span>
+                </button>
+            </div>
+
+            <p class="text-white font-bold text-xs sm:text-sm drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)] bg-black/35 px-4 py-1.5 rounded-full">
+                اضغط <span class="text-amber-300">Space</span> أو <span class="text-amber-300">الشاشة</span> للقفز • <span class="text-cyan-300">Shift</span> لقدرة الإمبراطور
+            </p>
+        </div>
+    </div>
+
+    <!-- Ghost Mode Button (#100) -->
+    <button id="btnGhostMode" type="button" class="hidden absolute bottom-6 right-6 z-20 glass border-2 border-amber-400 rounded-2xl px-4 py-3 text-white font-black text-sm shadow-2xl flex items-center gap-2 btn-3d">
+        <i class="fa-solid fa-ghost text-amber-300 text-xl"></i>
+        <div class="text-right">
+            <div>اختراق الأعمدة</div>
+            <div id="ghostCooldownText" class="text-[11px] text-lime-300">جاهز! (Shift)</div>
+        </div>
+    </button>
+
+    <!-- GAME OVER Modal -->
+    <div id="gameOverScreen" class="hidden absolute inset-0 bg-black/60 backdrop-blur-sm z-30 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border-4 border-amber-400 text-center">
+            <h2 class="text-3xl font-black text-rose-600 mb-4">انتهت الجولة!</h2>
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <div class="bg-slate-100 rounded-2xl p-3 border border-slate-200">
+                    <div class="text-xs text-slate-500 font-bold">نقاطك</div>
+                    <div id="goScore" class="text-3xl font-black text-slate-800">0</div>
+                </div>
+                <div class="bg-amber-50 rounded-2xl p-3 border border-amber-200">
+                    <div class="text-xs text-amber-700 font-bold">أعلى نتيجة</div>
+                    <div id="goBest" class="text-3xl font-black text-amber-600">0</div>
+                </div>
+            </div>
+            <div class="bg-yellow-50 rounded-2xl p-3 mb-5 border border-yellow-300 flex items-center justify-between">
+                <span class="text-sm font-bold text-yellow-800">العملات المكتسبة:</span>
+                <span class="font-black text-lg text-yellow-600 flex items-center gap-1">
+                    +<span id="goCoinsEarned">0</span>
+                    <i class="fa-solid fa-coins"></i>
+                </span>
+            </div>
+            <div class="flex flex-col gap-2.5">
+                <button id="btnRetry" type="button" class="w-full bg-gradient-to-b from-lime-500 to-green-600 text-white font-black text-lg py-3 rounded-2xl shadow-[0_4px_0_#14532d] btn-3d flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span>إعادة اللعب</span>
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btnGoShop" type="button" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 rounded-2xl shadow btn-3d flex items-center justify-center gap-1.5 text-sm">
+                        <i class="fa-solid fa-store"></i>
+                        <span>المتجر</span>
+                    </button>
+                    <button id="btnGoLeaderboard" type="button" class="bg-sky-500 hover:bg-sky-600 text-white font-bold py-2.5 rounded-2xl shadow btn-3d flex items-center justify-center gap-1.5 text-sm">
+                        <i class="fa-solid fa-trophy"></i>
+                        <span>العالمية</span>
+                    </button>
+                </div>
+                <button id="btnGoHome" type="button" class="text-slate-500 hover:text-slate-700 font-bold text-sm py-1.5">
+                    العودة للقائمة الرئيسية
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SHOP Modal -->
+    <div id="shopModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-40 flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-slate-50 rounded-3xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl border-4 border-amber-400 overflow-hidden">
+            <div class="bg-gradient-to-l from-amber-500 to-orange-500 p-4 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-store text-2xl"></i>
+                    <div>
+                        <h3 class="font-black text-lg sm:text-xl leading-tight">متجر العصافير (100 عصفور)</h3>
+                        <p class="text-xs text-amber-100">100 قدرة فريدة غير مكررة</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-black/25 rounded-full px-3.5 py-1 flex items-center gap-1.5 font-extrabold text-yellow-300">
+                        <i class="fa-solid fa-coins"></i>
+                        <span id="shopCoins">0</span>
+                    </div>
+                    <button id="btnCloseShop" type="button" class="bg-white/20 hover:bg-white/30 w-9 h-9 rounded-full flex items-center justify-center text-white text-lg">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 p-3 bg-white border-b border-slate-200 overflow-x-auto shrink-0">
+                <button data-filter="all" type="button" class="shop-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-white shadow">الكل (100)</button>
+                <button data-filter="common" type="button" class="shop-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">عادي</button>
+                <button data-filter="rare" type="button" class="shop-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100">نادر</button>
+                <button data-filter="legendary" type="button" class="shop-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 hover:bg-amber-100">أسطوري وإمبراطوري</button>
+                <button data-filter="owned" type="button" class="shop-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100">مملوك</button>
+            </div>
+            <div id="shopGrid" class="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 overflow-y-auto custom-scroll flex-1"></div>
+        </div>
+    </div>
+
+    <!-- THEMES & PIPES SHOP Modal -->
+    <div id="themesShopModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-40 flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-slate-50 rounded-3xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl border-4 border-emerald-400 overflow-hidden">
+            <div class="bg-gradient-to-l from-emerald-600 to-teal-500 p-4 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-palette text-2xl"></i>
+                    <div>
+                        <h3 class="font-black text-lg sm:text-xl leading-tight">متجر الخلفيات والأعمدة</h3>
+                        <p class="text-xs text-emerald-100">18 خلفية و18 شكل أعمدة مستقل</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="bg-black/25 rounded-full px-3.5 py-1 flex items-center gap-1.5 font-extrabold text-yellow-300">
+                        <i class="fa-solid fa-coins"></i>
+                        <span id="themesCoins">0</span>
+                    </div>
+                    <button id="btnCloseThemesShop" type="button" class="bg-white/20 hover:bg-white/30 w-9 h-9 rounded-full flex items-center justify-center text-white text-lg">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 p-3 bg-white border-b border-slate-200 shrink-0">
+                <button id="tabBgShop" type="button" class="env-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-black bg-emerald-600 text-white shadow flex items-center gap-2">
+                    <i class="fa-solid fa-image"></i>
+                    <span>الخلفيات (18)</span>
+                </button>
+                <button id="tabPipeShop" type="button" class="env-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-black bg-slate-100 text-slate-700 hover:bg-slate-200 flex items-center gap-2">
+                    <i class="fa-solid fa-grip-lines-vertical"></i>
+                    <span>الأعمدة (18)</span>
+                </button>
+            </div>
+            <div id="themesGrid" class="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 overflow-y-auto custom-scroll flex-1"></div>
+        </div>
+    </div>
+
+    <!-- LEADERBOARD Modal -->
+    <div id="leaderboardModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-40 flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl w-full max-w-md max-h-[85vh] flex flex-col shadow-2xl border-4 border-sky-400 overflow-hidden">
+            <div class="bg-gradient-to-l from-sky-500 to-blue-600 p-4 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-earth-americas text-2xl"></i>
+                    <h3 class="font-black text-lg">القائمة العالمية</h3>
+                </div>
+                <button id="btnCloseLeaderboard" type="button" class="bg-white/20 hover:bg-white/30 w-9 h-9 rounded-full flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-3 bg-sky-50 border-b border-sky-100 flex items-center gap-2 shrink-0">
+                <input id="playerNameInput" type="text" maxlength="18" class="flex-1 px-3 py-2 rounded-xl border border-sky-200 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400" placeholder="اكتب اسمك هنا...">
+                <button id="btnSaveName" type="button" class="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow">حفظ</button>
+            </div>
+            <div id="leaderboardList" class="p-3 overflow-y-auto custom-scroll flex-1 flex flex-col gap-2"></div>
+        </div>
+    </div>
+
+    <!-- SHARE Modal -->
+    <div id="shareModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-40 flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border-4 border-lime-400">
+            <div class="bg-gradient-to-l from-lime-600 to-emerald-600 p-4 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-mobile-screen-button text-2xl"></i>
+                    <h3 class="font-black text-lg">مشاركة وحفظ على الهاتف</h3>
+                </div>
+                <button id="btnCloseShare" type="button" class="bg-white/20 hover:bg-white/30 w-9 h-9 rounded-full flex items-center justify-center text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3 text-right">
+                <p class="text-xs sm:text-sm text-slate-600 font-bold leading-relaxed">
+                    شارك اللعبة أو نزّلها كملف HTML واحد وثبّتها على الشاشة الرئيسية.
+                </p>
+                <button id="btnNativeShare" type="button" class="w-full bg-gradient-to-b from-lime-500 to-green-600 text-white font-black py-3 rounded-2xl shadow-[0_4px_0_#14532d] btn-3d flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-share-from-square"></i>
+                    <span>مشاركة عبر الهاتف</span>
+                </button>
+                <button id="btnDownloadHtml" type="button" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-black py-3 rounded-2xl shadow btn-3d flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-download"></i>
+                    <span>تحميل ملف اللعبة (qannas_bird.html)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2"></div>
+
+    <script>
+        (function() {
+            'use strict';
+
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            let W = window.innerWidth;
+            let H = window.innerHeight;
+            let groundHeight = 84;
+
+            function resizeCanvas() {
+                W = window.innerWidth;
+                H = window.innerHeight;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = W * dpr;
+                canvas.height = H * dpr;
+                canvas.style.width = W + 'px';
+                canvas.style.height = H + 'px';
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                groundHeight = Math.max(68, Math.min(96, H * 0.12));
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            // Audio + 5s Game Over sound with IndexedDB persistence
+            let audioCtx = null;
+            let customGameOverAudioUrl = null;
+            let activeGameOverAudio = null;
+            let gameOverStopTimer = null;
+            let customAudioDb = null;
+
+            function openAudioDb() {
+                return new Promise(function(resolve) {
+                    try {
+                        if (!window.indexedDB) return resolve(null);
+                        const req = indexedDB.open('QannasBirdAudioDB', 1);
+                        req.onupgradeneeded = function(e) {
+                            const db = e.target.result;
+                            if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+                        };
+                        req.onsuccess = function(e) {
+                            customAudioDb = e.target.result;
+                            resolve(customAudioDb);
+                        };
+                        req.onerror = function() { resolve(null); };
+                    } catch (e) { resolve(null); }
+                });
+            }
+
+            function saveCustomAudioBlob(blob) {
+                openAudioDb().then(function(db) {
+                    if (!db) return;
+                    try {
+                        const tx = db.transaction('files', 'readwrite');
+                        tx.objectStore('files').put(blob, 'gameover_5s');
+                    } catch (e) {}
+                });
+            }
+
+            function loadCustomAudioBlob() {
+                openAudioDb().then(function(db) {
+                    if (!db) return;
+                    try {
+                        const tx = db.transaction('files', 'readonly');
+                        const req = tx.objectStore('files').get('gameover_5s');
+                        req.onsuccess = function() {
+                            const blob = req.result;
+                            if (blob) {
+                                if (customGameOverAudioUrl) {
+                                    try { URL.revokeObjectURL(customGameOverAudioUrl); } catch (e) {}
+                                }
+                                customGameOverAudioUrl = URL.createObjectURL(blob);
+                                const badge = document.getElementById('customAudioBadge');
+                                if (badge) badge.textContent = 'محفوظ (5ث)';
+                            }
+                        };
+                    } catch (e) {}
+                });
+            }
+            loadCustomAudioBlob();
+
+            function ensureAudio() {
+                if (!audioCtx) {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (AC) audioCtx = new AC();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(function() {});
+                }
+            }
+
+            function stopGameOverSound() {
+                if (gameOverStopTimer) {
+                    clearTimeout(gameOverStopTimer);
+                    gameOverStopTimer = null;
+                }
+                if (activeGameOverAudio) {
+                    try {
+                        activeGameOverAudio.pause();
+                        activeGameOverAudio.currentTime = 0;
+                    } catch (e) {}
+                    activeGameOverAudio = null;
+                }
+            }
+
+            function playDefaultFunnyGameOver5s() {
+                ensureAudio();
+                if (!audioCtx) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const notes = [
+                        { f: 420, t: 0.0, d: 0.14, type: 'sawtooth', g: 0.16 },
+                        { f: 180, t: 0.14, d: 0.25, type: 'square', g: 0.14 },
+                        { f: 520, t: 0.45, d: 0.22, type: 'triangle', g: 0.14 },
+                        { f: 390, t: 0.72, d: 0.22, type: 'triangle', g: 0.13 },
+                        { f: 310, t: 1.00, d: 0.35, type: 'sawtooth', g: 0.12 }
+                    ];
+                    notes.forEach(function(n) {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = n.type;
+                        osc.frequency.setValueAtTime(n.f, now + n.t);
+                        osc.frequency.exponentialRampToValueAtTime(Math.max(55, n.f * 0.62), now + n.t + n.d);
+                        gain.gain.setValueAtTime(n.g, now + n.t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + n.t);
+                        osc.stop(now + n.t + n.d + 0.02);
+                    });
+                } catch (e) {}
+            }
+
+            function playGameOverSound5s() {
+                if (state.muted) return;
+                stopGameOverSound();
+                ensureAudio();
+                if (customGameOverAudioUrl) {
+                    try {
+                        const audio = new Audio(customGameOverAudioUrl);
+                        audio.volume = 1.0;
+                        activeGameOverAudio = audio;
+                        audio.currentTime = 0;
+                        const hardStop = function() { stopGameOverSound(); };
+                        audio.addEventListener('timeupdate', function onTime() {
+                            if (audio.currentTime >= 5.0) {
+                                audio.removeEventListener('timeupdate', onTime);
+                                hardStop();
+                            }
+                        });
+                        audio.play().then(function() {
+                            gameOverStopTimer = setTimeout(hardStop, 5000);
+                        }).catch(function() {
+                            playDefaultFunnyGameOver5s();
+                        });
+                        return;
+                    } catch (e) {}
+                }
+                showToast('اختر ملف صوتك من "صوت الخسارة (5ث)" ليعمل أول 5 ثواني فقط');
+                playDefaultFunnyGameOver5s();
+            }
+
+            function playSound(type) {
+                if (state.muted) return;
+                ensureAudio();
+                if (!audioCtx) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    if (type === 'jump') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(320, now);
+                        osc.frequency.exponentialRampToValueAtTime(560, now + 0.09);
+                        gain.gain.setValueAtTime(0.12, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                        osc.start(now); osc.stop(now + 0.11);
+                    } else if (type === 'coin' || type === 'score') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(type === 'coin' ? 880 : 520, now);
+                        osc.frequency.setValueAtTime(type === 'coin' ? 1180 : 700, now + 0.06);
+                        gain.gain.setValueAtTime(0.11, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                        osc.start(now); osc.stop(now + 0.17);
+                    } else if (type === 'buy') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(523, now);
+                        osc.frequency.setValueAtTime(784, now + 0.12);
+                        gain.gain.setValueAtTime(0.14, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                        osc.start(now); osc.stop(now + 0.26);
+                    } else if (type === 'hit') {
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(200, now);
+                        osc.frequency.exponentialRampToValueAtTime(60, now + 0.2);
+                        gain.gain.setValueAtTime(0.18, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                        osc.start(now); osc.stop(now + 0.23);
+                    }
+                } catch (e) {}
+            }
+
+            // State & Config
+            const difficultyConfig = {
+                easy: { label: 'سهل', speed: 2.5, gapFactor: 0.34, gravity: 0.34, jump: -7.2, coinMult: 1, movePipes: false },
+                medium: { label: 'متوسط', speed: 3.3, gapFactor: 0.28, gravity: 0.42, jump: -8.2, coinMult: 1, movePipes: false },
+                hard: { label: 'صعب', speed: 4.5, gapFactor: 0.24, gravity: 0.50, jump: -8.8, coinMult: 2, movePipes: false },
+                legendary: { label: 'أسطوري', speed: 5.5, gapFactor: 0.21, gravity: 0.55, jump: -9.2, coinMult: 3, movePipes: true }
+            };
+
+            const defaultLeaderboard = [
+                { name: 'صقر العرب', score: 120, birdId: 100 },
+                { name: 'أحمد_برو', score: 85, birdId: 90 },
+                { name: 'أسطورة السماء', score: 64, birdId: 77 },
+                { name: 'فارس البرق', score: 42, birdId: 50 },
+                { name: 'ليلى_جيمنج', score: 29, birdId: 12 }
+            ];
+
+            const state = {
+                coins: 0,
+                bestScore: 0,
+                unlockedBirds: [1],
+                selectedBirdId: 1,
+                unlockedBackgrounds: ['auto'],
+                selectedBackgroundId: 'auto',
+                unlockedPipes: ['classic_green'],
+                selectedPipeId: 'classic_green',
+                envShopTab: 'backgrounds',
+                playerName: 'لاعب' + Math.floor(1000 + Math.random() * 9000),
+                muted: false,
+                shopFilter: 'all',
+                difficulty: 'medium',
+                leaderboard: defaultLeaderboard.slice()
+            };
+
+            const backgrounds = [
+                { id: 'auto', name: 'دورة الليل والنهار', price: 0, mode: 'auto', skyTop: '#0ea5e9', skyBot: '#bae6fd', grassMain: '#65a30d', grassStripe: '#84cc16', dirtMain: '#d97706', dirtEdge: '#b45309' },
+                { id: 'emerald', name: 'الغابة الزمردية', price: 150, skyTop: '#047857', skyBot: '#a7f3d0', grassMain: '#059669', grassStripe: '#6ee7b7', dirtMain: '#78350f', dirtEdge: '#451a03' },
+                { id: 'desert', name: 'الصحراء الذهبية', price: 250, skyTop: '#d97706', skyBot: '#fef08a', grassMain: '#ca8a04', grassStripe: '#fde047', dirtMain: '#b45309', dirtEdge: '#78350f' },
+                { id: 'cyber', name: 'نيون سايبر', price: 450, skyTop: '#090d16', skyBot: '#312e81', grassMain: '#0e7490', grassStripe: '#22d3ee', dirtMain: '#1e1b4b', dirtEdge: '#c026d3' },
+                { id: 'volcano', name: 'بركان النار', price: 650, skyTop: '#450a0a', skyBot: '#f97316', grassMain: '#991b1b', grassStripe: '#f97316', dirtMain: '#27272a', dirtEdge: '#ea580c' },
+                { id: 'ice', name: 'القمة الجليدية', price: 850, skyTop: '#0369a1', skyBot: '#e0f2fe', grassMain: '#7dd3fc', grassStripe: '#f0f9ff', dirtMain: '#475569', dirtEdge: '#1e293b' },
+                { id: 'sakura', name: 'ربيع الساكورا', price: 1050, skyTop: '#db2777', skyBot: '#fbcfe8', grassMain: '#16a34a', grassStripe: '#86efac', dirtMain: '#7c2d12', dirtEdge: '#431407' },
+                { id: 'aurora', name: 'الشفق القطبي', price: 1250, skyTop: '#020617', skyBot: '#10b981', grassMain: '#0f766e', grassStripe: '#5eead4', dirtMain: '#1e293b', dirtEdge: '#34d399' },
+                { id: 'sunset_violet', name: 'غروب بنفسجي', price: 1450, skyTop: '#4c1d95', skyBot: '#fb7185', grassMain: '#6d28d9', grassStripe: '#f472b6', dirtMain: '#311042', dirtEdge: '#c084fc' },
+                { id: 'candy', name: 'مملكة الحلوى', price: 1650, skyTop: '#ec4899', skyBot: '#fef08a', grassMain: '#f43f5e', grassStripe: '#fde047', dirtMain: '#9d174d', dirtEdge: '#fbcfe8' },
+                { id: 'deep_sea', name: 'أعماق المحيط', price: 1900, skyTop: '#082f49', skyBot: '#06b6d4', grassMain: '#0284c7', grassStripe: '#67e8f9', dirtMain: '#0f172a', dirtEdge: '#22d3ee' },
+                { id: 'matrix', name: 'الواقع الرقمي', price: 2150, skyTop: '#030712', skyBot: '#052e16', grassMain: '#15803d', grassStripe: '#4ade80', dirtMain: '#052e16', dirtEdge: '#22c55e' },
+                { id: 'blood_moon', name: 'القمر الدموي', price: 2400, skyTop: '#1c0a09', skyBot: '#991b1b', grassMain: '#450a0a', grassStripe: '#ef4444', dirtMain: '#18181b', dirtEdge: '#dc2626' },
+                { id: 'golden_hour', name: 'الساعة الذهبية', price: 2700, skyTop: '#9a3412', skyBot: '#fde68a', grassMain: '#a16207', grassStripe: '#facc15', dirtMain: '#451a03', dirtEdge: '#eab308' },
+                { id: 'toxic_swamp', name: 'المستنقع السام', price: 3000, skyTop: '#1a2e05', skyBot: '#a3e635', grassMain: '#3f6212', grassStripe: '#bef264', dirtMain: '#1c1917', dirtEdge: '#84cc16' },
+                { id: 'royal_sky', name: 'السماء الملكية', price: 3400, skyTop: '#1e1b4b', skyBot: '#60a5fa', grassMain: '#4338ca', grassStripe: '#fde047', dirtMain: '#1e293b', dirtEdge: '#f59e0b' },
+                { id: 'galaxy_core', name: 'قلب المجرة', price: 3900, skyTop: '#090014', skyBot: '#a855f7', grassMain: '#581c87', grassStripe: '#e879f9', dirtMain: '#0f0720', dirtEdge: '#38bdf8' },
+                { id: 'celestial_void', name: 'الفراغ السماوي', price: 4500, skyTop: '#000000', skyBot: '#38bdf8', grassMain: '#0369a1', grassStripe: '#fef08a', dirtMain: '#09090b', dirtEdge: '#fde047' }
+            ];
+
+            const pipeStyles = [
+                { id: 'classic_green', name: 'أخضر كلاسيكي', price: 0, pipeGrad: ['#15803d', '#4ade80', '#22c55e', '#14532d'], pipeStroke: '#052e16' },
+                { id: 'crimson_red', name: 'أحمر قرمزي', price: 150, pipeGrad: ['#7f1d1d', '#f87171', '#ef4444', '#450a0a'], pipeStroke: '#2a0404' },
+                { id: 'ocean_blue', name: 'أزرق محيطي', price: 250, pipeGrad: ['#1e3a8a', '#60a5fa', '#3b82f6', '#172554'], pipeStroke: '#0b1120' },
+                { id: 'royal_gold', name: 'ذهب ملكي', price: 450, pipeGrad: ['#92400e', '#fef08a', '#f59e0b', '#78350f'], pipeStroke: '#451a03' },
+                { id: 'amethyst', name: 'بنفسجي جمشت', price: 650, pipeGrad: ['#581c87', '#e879f9', '#a855f7', '#3b0764'], pipeStroke: '#1e0338' },
+                { id: 'cyber_neon', name: 'نيون سايبر', price: 850, pipeGrad: ['#0e7490', '#22d3ee', '#e879f9', '#164e63'], pipeStroke: '#22d3ee' },
+                { id: 'magma_core', name: 'صهارة بركانية', price: 1100, pipeGrad: ['#7c2d12', '#fde047', '#f97316', '#431407'], pipeStroke: '#fde047' },
+                { id: 'glacier', name: 'جليد بلوري', price: 1350, pipeGrad: ['#0369a1', '#f0f9ff', '#38bdf8', '#0c4a6e'], pipeStroke: '#e0f2fe' },
+                { id: 'sakura_pink', name: 'وردي ساكورا', price: 1600, pipeGrad: ['#9d174d', '#fbcfe8', '#ec4899', '#500724'], pipeStroke: '#fdf2f8' },
+                { id: 'emerald_jade', name: 'يشم زمردي', price: 1850, pipeGrad: ['#065f46', '#a7f3d0', '#10b981', '#022c22'], pipeStroke: '#6ee7b7' },
+                { id: 'obsidian', name: 'حجر السبج الأسود', price: 2100, pipeGrad: ['#09090b', '#71717a', '#27272a', '#000000'], pipeStroke: '#e4e4e7' },
+                { id: 'copper_steam', name: 'نحاس عتيق', price: 2350, pipeGrad: ['#7c2d12', '#fdba74', '#ea580c', '#451a03'], pipeStroke: '#fed7aa' },
+                { id: 'mint_frost', name: 'نعناع مثلج', price: 2650, pipeGrad: ['#0f766e', '#ccfbf1', '#2dd4bf', '#134e4a'], pipeStroke: '#99f6e4' },
+                { id: 'sunset_coral', name: 'مرجان الغروب', price: 2950, pipeGrad: ['#9f1239', '#fda4af', '#fb7185', '#4c0519'], pipeStroke: '#ffe4e6' },
+                { id: 'electric_lime', name: 'ليمون كهربائي', price: 3250, pipeGrad: ['#3f6212', '#ecfccb', '#a3e635', '#1a2e05'], pipeStroke: '#d9f99d' },
+                { id: 'sapphire_king', name: 'ياقوت أزرق', price: 3600, pipeGrad: ['#1d4ed8', '#bfdbfe', '#2563eb', '#1e3a8a'], pipeStroke: '#fde047' },
+                { id: 'plasma_violet', name: 'بلازما كونية', price: 4000, pipeGrad: ['#4c1d95', '#67e8f9', '#c026d3', '#2e1065'], pipeStroke: '#38bdf8' },
+                { id: 'celestial_prism', name: 'موشور سماوي', price: 4600, pipeGrad: ['#be185d', '#fef08a', '#38bdf8', '#6d28d9'], pipeStroke: '#ffffff' }
+            ];
+
+            function getBackgroundById(id) {
+                return backgrounds.find(function(b) { return b.id === id; }) || backgrounds[0];
+            }
+            function getPipeStyleById(id) {
+                return pipeStyles.find(function(p) { return p.id === id; }) || pipeStyles[0];
+            }
+
+            function loadState() {
+                try {
+                    const raw = localStorage.getItem('qannas_bird_save_v1');
+                    if (!raw) return;
+                    const p = JSON.parse(raw);
+                    if (typeof p.coins === 'number') state.coins = p.coins;
+                    if (typeof p.bestScore === 'number') state.bestScore = p.bestScore;
+                    if (Array.isArray(p.unlockedBirds) && p.unlockedBirds.length) state.unlockedBirds = p.unlockedBirds;
+                    if (typeof p.selectedBirdId === 'number') state.selectedBirdId = p.selectedBirdId;
+                    if (Array.isArray(p.unlockedBackgrounds) && p.unlockedBackgrounds.length) state.unlockedBackgrounds = p.unlockedBackgrounds;
+                    if (typeof p.selectedBackgroundId === 'string') state.selectedBackgroundId = p.selectedBackgroundId;
+                    if (Array.isArray(p.unlockedPipes) && p.unlockedPipes.length) state.unlockedPipes = p.unlockedPipes;
+                    if (typeof p.selectedPipeId === 'string') state.selectedPipeId = p.selectedPipeId;
+                    if (typeof p.playerName === 'string' && p.playerName.trim()) state.playerName = p.playerName;
+                    if (typeof p.muted === 'boolean') state.muted = p.muted;
+                    if (typeof p.difficulty === 'string' && difficultyConfig[p.difficulty]) state.difficulty = p.difficulty;
+                    if (Array.isArray(p.leaderboard) && p.leaderboard.length) state.leaderboard = p.leaderboard;
+                } catch (e) {}
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem('qannas_bird_save_v1', JSON.stringify({
+                        coins: state.coins,
+                        bestScore: state.bestScore,
+                        unlockedBirds: state.unlockedBirds,
+                        selectedBirdId: state.selectedBirdId,
+                        unlockedBackgrounds: state.unlockedBackgrounds,
+                        selectedBackgroundId: state.selectedBackgroundId,
+                        unlockedPipes: state.unlockedPipes,
+                        selectedPipeId: state.selectedPipeId,
+                        playerName: state.playerName,
+                        muted: state.muted,
+                        difficulty: state.difficulty,
+                        leaderboard: state.leaderboard
+                    }));
+                } catch (e) {}
+            }
+            loadState();
+
+            // 100 Birds with 100 unique non-repeating powers
+            const palettes = [
+                { body: '#3b82f6', shade: '#1d4ed8', wing: '#60a5fa', beak: '#fb923c' },
+                { body: '#ef4444', shade: '#b91c1c', wing: '#f87171', beak: '#facc15' },
+                { body: '#a855f7', shade: '#7e22ce', wing: '#c084fc', beak: '#fb923c' },
+                { body: '#f59e0b', shade: '#b45309', wing: '#fcd34d', beak: '#ef4444' },
+                { body: '#14b8a6', shade: '#0f766e', wing: '#5eead4', beak: '#f97316' },
+                { body: '#ec4899', shade: '#be185d', wing: '#f472b6', beak: '#facc15' },
+                { body: '#64748b', shade: '#334155', wing: '#94a3b8', beak: '#fb923c' },
+                { body: '#84cc16', shade: '#4d7c0f', wing: '#a3e635', beak: '#f97316' },
+                { body: '#06b6d4', shade: '#0e7490', wing: '#22d3ee', beak: '#facc15' },
+                { body: '#f97316', shade: '#c2410c', wing: '#fb923c', beak: '#fde047' }
+            ];
+            const hats = ['none', 'beanie_red', 'crown', 'cap', 'party', 'halo', 'tophat'];
+            const hatColors = ['#dc2626', '#2563eb', '#9333ea', '#059669', '#ea580c', '#db2777', '#1e293b'];
+            const birdTitles = ['الصقر', 'النسر', 'العصفور', 'البرق', 'النجم', 'السهم', 'الطيار', 'الشهاب', 'القمر', 'الريح'];
+            const birdPrefixes = ['الأزرق', 'الذهبي', 'الملكي', 'السريع', 'الناري', 'الفضائي', 'الثلجي', 'الأخضر', 'السحري', 'الأنيق'];
+
+            function generateUniquePower(id) {
+                if (id === 1) {
+                    return { powerType: 'classic_balance', powerName: 'التوازن الأصلي', powerLabel: 'توازن كلاسيكي + 10% عملات', gravityMult: 1, jumpMult: 1, sizeMult: 1, gapBonus: 0, speedMult: 1, magnetRange: 0, coinMult: 1.1, scoreMult: 1, shieldStart: false, shieldRegenSec: 0 };
+                }
+                if (id === 100) {
+                    return { powerType: 'ultimate', powerName: 'الخلود الكوني', powerLabel: 'اختراق الأعمدة (Shift) + درع متجدد + 3x عملات + 2x نقاط', gravityMult: 0.9, jumpMult: 1.02, sizeMult: 0.92, gapBonus: 26, speedMult: 0.94, magnetRange: 320, coinMult: 3, scoreMult: 2, shieldStart: true, shieldRegenSec: 9 };
+                }
+                const bucket = (id - 2) % 7;
+                const step = Math.floor((id - 2) / 7) + 1;
+                if (bucket === 0) {
+                    const gravPct = 4 + step * 2;
+                    return { powerType: 'low_gravity', powerName: 'جاذبية ' + gravPct + '%', powerLabel: 'تقليل الجاذبية ' + gravPct + '%', gravityMult: 1 - gravPct / 100, jumpMult: 0.96, sizeMult: 1, gapBonus: 0, speedMult: 1, magnetRange: 0, coinMult: 1 + step * 0.05, scoreMult: 1, shieldStart: false, shieldRegenSec: 0 };
+                }
+                if (bucket === 1) {
+                    const jumpPct = 3 + step * 1.5;
+                    return { powerType: 'feather_jump', powerName: 'قفزة #' + step, powerLabel: 'تحكم قفز +' + Math.round(jumpPct) + '%', gravityMult: 0.98, jumpMult: 1 + jumpPct / 100, sizeMult: 1, gapBonus: 0, speedMult: Math.max(0.84, 1 - step * 0.01), magnetRange: 0, coinMult: 1, scoreMult: 1, shieldStart: false, shieldRegenSec: 0 };
+                }
+                if (bucket === 2) {
+                    const range = 75 + step * 16;
+                    return { powerType: 'magnet', powerName: 'مغناطيس ' + range, powerLabel: 'جذب العملات من ' + range + 'px', gravityMult: 1, jumpMult: 1, sizeMult: 1, gapBonus: 0, speedMult: 1, magnetRange: range, coinMult: 1 + step * 0.08, scoreMult: 1, shieldStart: false, shieldRegenSec: 0 };
+                }
+                if (bucket === 3) {
+                    const shrinkPct = 5 + step * 1.5;
+                    return { powerType: 'mini_size', powerName: 'تصغير ' + Math.round(shrinkPct) + '%', powerLabel: 'تصغير الحجم ' + Math.round(shrinkPct) + '%', gravityMult: 0.97, jumpMult: 0.98, sizeMult: Math.max(0.72, 1 - shrinkPct / 100), gapBonus: 0, speedMult: 1, magnetRange: 0, coinMult: 1, scoreMult: 1, shieldStart: false, shieldRegenSec: 0 };
+                }
+                if (bucket === 4) {
+                    const gapAdd = 10 + step * 4;
+                    return { powerType: 'wide_gap', powerName: 'فجوة +' + gapAdd, powerLabel: 'توسيع الفجوة +' + gapAdd + 'px', gravityMult: 1, jumpMult: 1, sizeMult: 1, gapBonus: gapAdd, speedMult: 1, magnetRange: 0, coinMult: 1, scoreMult: 1, shieldStart: false, shieldRegenSec: 0 };
+                }
+                if (bucket === 5) {
+                    const mult = +(1.2 + step * 0.12).toFixed(2);
+                    return { powerType: 'coin_boost', powerName: 'ثروة ' + mult + 'x', powerLabel: 'مضاعفة العملات ×' + mult, gravityMult: 1, jumpMult: 1, sizeMult: 1, gapBonus: 0, speedMult: 1, magnetRange: 55 + step * 5, coinMult: mult, scoreMult: 1, shieldStart: false, shieldRegenSec: 0 };
+                }
+                const regen = Math.max(11, 28 - step);
+                return { powerType: 'regen_shield', powerName: 'درع (' + regen + 'ث)', powerLabel: 'درع يتجدد كل ' + regen + 'ث', gravityMult: 0.96, jumpMult: 1, sizeMult: 1, gapBonus: 0, speedMult: Math.max(0.8, 1 - (3 + step) / 100), magnetRange: 0, coinMult: 1, scoreMult: 1, shieldStart: true, shieldRegenSec: regen };
+            }
+
+            const birds = [];
+            for (let i = 1; i <= 100; i++) {
+                const pwr = generateUniquePower(i);
+                if (i === 1) {
+                    birds.push(Object.assign({ id: 1, name: 'الطير الأخضر الأصلي', rarity: 'common', rarityLabel: 'الأصلي', price: 0, body: '#8cc600', shade: '#6ba000', wing: '#95d600', beak: '#f26522', hat: 'beanie_red', hatColor: '#c80000', brimColor: '#666666', glow: false, rainbow: false, isEmperor: false }, pwr));
+                } else if (i === 100) {
+                    birds.push(Object.assign({ id: 100, name: 'التنين الفينيق الكوني', rarity: 'legendary', rarityLabel: 'إمبراطوري', price: 5000, body: '#fbbf24', shade: '#7c3aed', wing: '#f97316', beak: '#fde047', hat: 'cosmic_crown', hatColor: '#facc15', brimColor: '#ffffff', glow: true, rainbow: false, isEmperor: true }, pwr));
+                } else {
+                    const pal = palettes[i % palettes.length];
+                    let rarity = 'common', rarityLabel = 'عادي', price = Math.round((i * 15) / 5) * 5;
+                    if (i > 35 && i <= 75) { rarity = 'rare'; rarityLabel = 'نادر'; price = 150 + (i - 35) * 20; }
+                    else if (i > 75) { rarity = 'legendary'; rarityLabel = 'أسطوري'; price = 1000 + (i - 75) * 80; }
+                    birds.push(Object.assign({
+                        id: i,
+                        name: birdTitles[(i * 7) % birdTitles.length] + ' ' + birdPrefixes[(i * 3) % birdPrefixes.length] + ' #' + i,
+                        rarity: rarity, rarityLabel: rarityLabel, price: price,
+                        body: pal.body, shade: pal.shade, wing: pal.wing, beak: pal.beak,
+                        hat: hats[i % hats.length], hatColor: hatColors[i % hatColors.length], brimColor: '#4b5563',
+                        glow: i > 75, rainbow: i >= 95 && i < 100, isEmperor: false
+                    }, pwr));
+                }
+            }
+
+            function getBirdById(id) {
+                return birds.find(function(b) { return b.id === id; }) || birds[0];
+            }
+
+            function drawCosmicPhoenix(c, x, y, radius, angle, wingPhase, time) {
+                c.save(); c.translate(x, y); c.rotate(angle);
+                const s = radius / 22; c.scale(s, s);
+                c.save(); c.rotate(time * 2.2);
+                c.strokeStyle = 'rgba(192,132,252,0.55)'; c.lineWidth = 1.8;
+                c.beginPath(); c.ellipse(0, 0, 34, 16, 0.4, 0, Math.PI * 2); c.stroke();
+                c.restore();
+                c.fillStyle = '#f59e0b'; c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+                c.beginPath(); c.ellipse(0, 0, 24, 14, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+                c.save(); c.translate(-6, -2); c.rotate(Math.sin(wingPhase) * 0.42 - 0.15);
+                c.fillStyle = '#f97316'; c.beginPath(); c.moveTo(4, 0); c.quadraticCurveTo(-12, -28, -32, -20); c.quadraticCurveTo(-14, 8, 8, 4); c.fill();
+                c.restore();
+                c.fillStyle = '#fde047'; c.beginPath(); c.moveTo(20, -2); c.lineTo(34, 3); c.lineTo(18, 8); c.closePath(); c.fill();
+                c.restore();
+            }
+
+            function drawBirdCharacter(c, x, y, radius, birdObj, angle, wingPhase, time) {
+                if (birdObj && birdObj.isEmperor) {
+                    drawCosmicPhoenix(c, x, y, radius, angle, wingPhase, time);
+                    return;
+                }
+                c.save(); c.translate(x, y); c.rotate(angle);
+                const s = radius / 22; c.scale(s, s);
+                let bodyColor = birdObj.rainbow ? 'hsl(' + ((time * 120) % 360) + ',85%,55%)' : birdObj.body;
+                c.fillStyle = bodyColor; c.strokeStyle = '#000'; c.lineWidth = 3;
+                c.beginPath(); c.ellipse(0, 2, 22, 19, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+                c.fillStyle = '#fff';
+                c.beginPath(); c.arc(9, 0, 7.5, 0, Math.PI * 2); c.fill(); c.stroke();
+                c.beginPath(); c.arc(17, 0, 6, 0, Math.PI * 2); c.fill(); c.stroke();
+                c.fillStyle = '#000';
+                c.beginPath(); c.arc(11, 0, 2.5, 0, Math.PI * 2); c.fill();
+                c.beginPath(); c.arc(18, 0, 2.2, 0, Math.PI * 2); c.fill();
+                c.fillStyle = birdObj.beak || '#f26522';
+                c.beginPath(); c.moveTo(14, 7); c.lineTo(29, 12); c.lineTo(13, 15); c.closePath(); c.fill(); c.stroke();
+                if (birdObj.hat === 'beanie_red') {
+                    c.fillStyle = birdObj.hatColor || '#c80000';
+                    c.beginPath(); c.arc(2, -9, 19, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+                } else if (birdObj.hat === 'crown') {
+                    c.fillStyle = '#facc15';
+                    c.beginPath(); c.moveTo(-12, -14); c.lineTo(-14, -27); c.lineTo(0, -20); c.lineTo(14, -27); c.lineTo(12, -14); c.closePath(); c.fill(); c.stroke();
+                }
+                c.restore();
+            }
+
+            // Game loop
+            let gameMode = 'START', score = 0, runCoins = 0, scrollX = 0, cloudScroll = 0, frameTime = 0, pipeTimer = 0;
+            const bird = { x: 150, y: 240, vy: 0, radius: 21, gravity: 0.42, jumpForce: -8.2, angle: 0, wingPhase: 0 };
+            let pipes = [], coins = [], particles = [];
+            let shieldActive = false, shieldCooldown = 0, ghostModeActive = false, ghostModeTimer = 0, ghostCooldown = 0;
+
+            function resetGame() {
+                score = 0; runCoins = 0; pipeTimer = 0; pipes = []; coins = []; particles = [];
+                bird.x = Math.min(180, W * 0.28); bird.y = H * 0.42; bird.vy = 0; bird.angle = 0;
+                const diff = difficultyConfig[state.difficulty];
+                const activeBird = getBirdById(state.selectedBirdId);
+                bird.gravity = diff.gravity * (activeBird.gravityMult || 1);
+                bird.jumpForce = diff.jump * (activeBird.jumpMult || 1);
+                bird.radius = Math.round(21 * (activeBird.sizeMult || 1));
+                shieldActive = !!activeBird.shieldStart; shieldCooldown = 0;
+                ghostModeActive = false; ghostModeTimer = 0; ghostCooldown = 0;
+                document.getElementById('btnGhostMode').classList.toggle('hidden', !activeBird.isEmperor);
+                document.getElementById('liveScore').textContent = '0';
+                document.getElementById('runCoins').textContent = '0';
+                updateHUD();
+            }
+
+            function startGame() {
+                stopGameOverSound(); ensureAudio(); resetGame();
+                gameMode = 'PLAYING';
+                document.getElementById('startScreen').classList.add('hidden');
+                document.getElementById('gameOverScreen').classList.add('hidden');
+                document.getElementById('liveScoreContainer').classList.remove('hidden');
+                document.getElementById('liveScoreContainer').classList.add('flex');
+                jump();
+            }
+
+            function jump() {
+                if (gameMode === 'START') return startGame();
+                if (gameMode === 'PLAYING') { bird.vy = bird.jumpForce; playSound('jump'); }
+            }
+
+            function triggerGameOver() {
+                if (gameMode === 'GAMEOVER') return;
+                gameMode = 'GAMEOVER';
+                playGameOverSound5s();
+                const bonusCoins = Math.floor(score * 2 * difficultyConfig[state.difficulty].coinMult);
+                const totalEarned = runCoins + bonusCoins;
+                state.coins += totalEarned;
+                if (score > state.bestScore) state.bestScore = score;
+                const existing = state.leaderboard.find(function(e) { return e.name === state.playerName; });
+                if (existing) {
+                    if (score > existing.score) { existing.score = score; existing.birdId = state.selectedBirdId; }
+                } else if (score > 0) {
+                    state.leaderboard.push({ name: state.playerName, score: score, birdId: state.selectedBirdId });
+                }
+                state.leaderboard.sort(function(a, b) { return b.score - a.score; });
+                state.leaderboard = state.leaderboard.slice(0, 20);
+                saveState(); updateHUD();
+                document.getElementById('goScore').textContent = score;
+                document.getElementById('goBest').textContent = state.bestScore;
+                document.getElementById('goCoinsEarned').textContent = totalEarned;
+                document.getElementById('gameOverScreen').classList.remove('hidden');
+                document.getElementById('liveScoreContainer').classList.add('hidden');
+                document.getElementById('btnGhostMode').classList.add('hidden');
+            }
+
+            function spawnPipe() {
+                const diff = difficultyConfig[state.difficulty];
+                const activeBird = getBirdById(state.selectedBirdId);
+                const gap = Math.max(135, Math.min(250, H * diff.gapFactor + (activeBird.gapBonus || 0)));
+                const topH = Math.random() * Math.max(40, H - groundHeight - gap - 140) + 70;
+                pipes.push({ x: W + 20, w: 74, topH: topH, baseTopH: topH, gap: gap, passed: false, movePhase: Math.random() * Math.PI * 2 });
+                coins.push({ x: W + 57, y: topH + gap / 2, r: 13, collected: false, phase: Math.random() * Math.PI * 2 });
+            }
+
+            function update() {
+                frameTime += 0.016;
+                const diff = difficultyConfig[state.difficulty];
+                const activeBird = getBirdById(state.selectedBirdId);
+                const speed = gameMode === 'PLAYING' ? Math.min(8.5, (diff.speed + score * 0.04) * (activeBird.speedMult || 1)) : 1.5;
+                if (gameMode !== 'GAMEOVER') { scrollX += speed; cloudScroll += 0.45; }
+                bird.wingPhase += gameMode === 'PLAYING' ? 0.28 : 0.14;
+                if (gameMode === 'START') {
+                    bird.x = Math.min(180, W * 0.28);
+                    bird.y = H * 0.44 + Math.sin(frameTime * 3) * 10;
+                    bird.angle = 0;
+                    return;
+                }
+                if (gameMode !== 'PLAYING') return;
+
+                bird.vy += bird.gravity; bird.y += bird.vy;
+                bird.angle = Math.max(-0.45, Math.min(1.1, bird.vy * 0.08));
+
+                if (!shieldActive && activeBird.shieldRegenSec > 0) {
+                    shieldCooldown += 0.016;
+                    if (shieldCooldown >= activeBird.shieldRegenSec) { shieldActive = true; shieldCooldown = 0; }
+                }
+                if (ghostModeActive) {
+                    ghostModeTimer -= 0.016;
+                    if (ghostModeTimer <= 0) { ghostModeActive = false; ghostCooldown = 12; }
+                } else if (ghostCooldown > 0) {
+                    ghostCooldown -= 0.016;
+                }
+                const gText = document.getElementById('ghostCooldownText');
+                if (activeBird.isEmperor && gText) {
+                    gText.textContent = ghostModeActive ? ('نشط: ' + ghostModeTimer.toFixed(1) + 'ث') : (ghostCooldown > 0 ? ('شحن: ' + Math.ceil(ghostCooldown) + 'ث') : 'جاهز! (Shift)');
+                }
+
+                if (bird.y - bird.radius < 0) { bird.y = bird.radius; bird.vy = 0; }
+                if (bird.y + bird.radius >= H - groundHeight) {
+                    bird.y = H - groundHeight - bird.radius;
+                    if (shieldActive) { shieldActive = false; bird.vy = bird.jumpForce * 1.1; playSound('hit'); }
+                    else triggerGameOver();
+                }
+
+                pipeTimer += speed;
+                if (pipeTimer >= 270) { pipeTimer = 0; spawnPipe(); }
+
+                for (let i = pipes.length - 1; i >= 0; i--) {
+                    const p = pipes[i]; p.x -= speed;
+                    if (diff.movePipes) { p.movePhase += 0.03; p.topH = Math.max(55, Math.min(H - groundHeight - p.gap - 55, p.baseTopH + Math.sin(p.movePhase) * 32)); }
+                    if (!p.passed && p.x + p.w < bird.x) { p.passed = true; score += activeBird.scoreMult || 1; document.getElementById('liveScore').textContent = score; playSound('score'); }
+                    if (!ghostModeActive && bird.x + bird.radius - 5 > p.x && bird.x - bird.radius + 5 < p.x + p.w && (bird.y - bird.radius + 5 < p.topH || bird.y + bird.radius - 5 > p.topH + p.gap)) {
+                        if (shieldActive) { shieldActive = false; pipes.splice(i, 1); playSound('hit'); continue; }
+                        triggerGameOver();
+                    }
+                    if (p.x + p.w < -40) pipes.splice(i, 1);
+                }
+
+                for (let i = coins.length - 1; i >= 0; i--) {
+                    const c = coins[i]; c.x -= speed; c.phase += 0.08;
+                    const dx = bird.x - c.x, dy = bird.y - c.y, dist = Math.hypot(dx, dy);
+                    if (!c.collected && activeBird.magnetRange > 0 && dist < activeBird.magnetRange && dist > 1) { c.x += (dx / dist) * 6.5; c.y += (dy / dist) * 6.5; }
+                    if (!c.collected && dist < bird.radius + c.r + 4) {
+                        c.collected = true;
+                        runCoins += Math.max(1, Math.round(5 * diff.coinMult * (activeBird.coinMult || 1)));
+                        document.getElementById('runCoins').textContent = runCoins;
+                        playSound('coin');
+                    }
+                    if (c.x < -30 || c.collected) coins.splice(i, 1);
+                }
+            }
+
+            function render() {
+                const bg = getBackgroundById(state.selectedBackgroundId);
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, H - groundHeight);
+                skyGrad.addColorStop(0, bg.skyTop); skyGrad.addColorStop(1, bg.skyBot);
+                ctx.fillStyle = skyGrad; ctx.fillRect(0, 0, W, H - groundHeight);
+
+                const ps = getPipeStyleById(state.selectedPipeId);
+                pipes.forEach(function(p) {
+                    const grad = ctx.createLinearGradient(p.x, 0, p.x + p.w, 0);
+                    grad.addColorStop(0, ps.pipeGrad[0]); grad.addColorStop(0.35, ps.pipeGrad[1]); grad.addColorStop(0.75, ps.pipeGrad[2]); grad.addColorStop(1, ps.pipeGrad[3]);
+                    ctx.fillStyle = grad; ctx.strokeStyle = ps.pipeStroke; ctx.lineWidth = 3;
+                    ctx.fillRect(p.x, 0, p.w, p.topH); ctx.strokeRect(p.x, -3, p.w, p.topH + 3);
+                    const botY = p.topH + p.gap;
+                    ctx.fillRect(p.x, botY, p.w, H - groundHeight - botY); ctx.strokeRect(p.x, botY, p.w, H - groundHeight - botY + 3);
+                });
+
+                coins.forEach(function(c) {
+                    if (c.collected) return;
+                    ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+                });
+
+                const gy = H - groundHeight;
+                ctx.fillStyle = bg.grassMain; ctx.fillRect(0, gy, W, 16);
+                ctx.fillStyle = bg.dirtMain; ctx.fillRect(0, gy + 16, W, groundHeight - 16);
+
+                const activeBird = getBirdById(state.selectedBirdId);
+                ctx.save();
+                if (ghostModeActive) ctx.globalAlpha = 0.55;
+                drawBirdCharacter(ctx, bird.x, bird.y, bird.radius, activeBird, bird.angle, bird.wingPhase, frameTime);
+                ctx.restore();
+
+                if (shieldActive && gameMode === 'PLAYING') {
+                    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(bird.x, bird.y, bird.radius + 9, 0, Math.PI * 2); ctx.stroke();
+                }
+            }
+
+            function loop() { update(); render(); requestAnimationFrame(loop); }
+
+            function showToast(msg) {
+                const container = document.getElementById('toastContainer');
+                const el = document.createElement('div');
+                el.className = 'glass text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-full shadow-xl border border-amber-400/50';
+                el.textContent = msg;
+                container.appendChild(el);
+                setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 2200);
+            }
+
+            function updateHUD() {
+                document.getElementById('hudCoins').textContent = state.coins;
+                document.getElementById('hudBest').textContent = state.bestScore;
+                document.getElementById('shopCoins').textContent = state.coins;
+                document.getElementById('themesCoins').textContent = state.coins;
+                document.getElementById('muteIcon').className = state.muted ? 'fa-solid fa-volume-xmark text-rose-400' : 'fa-solid fa-volume-high text-base';
+                const activeBird = getBirdById(state.selectedBirdId);
+                document.getElementById('startBirdName').textContent = activeBird.name;
+                document.getElementById('startBirdPower').textContent = activeBird.powerLabel;
+                document.querySelectorAll('.diff-btn').forEach(function(btn) {
+                    btn.className = 'diff-btn px-3 py-1.5 rounded-xl text-xs font-bold transition ' + (btn.dataset.diff === state.difficulty ? 'bg-sky-500 text-white shadow' : (btn.dataset.diff === 'legendary' ? 'text-amber-300' : 'text-white') + ' hover:bg-white/10');
+                });
+                const pCanvas = document.getElementById('startBirdPreview');
+                const pCtx = pCanvas.getContext('2d');
+                pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+                drawBirdCharacter(pCtx, 30, 34, 18, activeBird, 0, 0, frameTime);
+            }
+
+            function renderShop() {
+                const grid = document.getElementById('shopGrid');
+                grid.innerHTML = '';
+                const list = birds.filter(function(b) {
+                    if (state.shopFilter === 'owned') return state.unlockedBirds.indexOf(b.id) !== -1;
+                    if (state.shopFilter === 'all') return true;
+                    return b.rarity === state.shopFilter;
+                });
+                list.forEach(function(b) {
+                    const owned = state.unlockedBirds.indexOf(b.id) !== -1;
+                    const selected = state.selectedBirdId === b.id;
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-2xl p-3 border-2 flex flex-col items-center text-center shadow-sm ' + (selected ? 'border-lime-500' : 'border-slate-200');
+                    const c = document.createElement('canvas'); c.width = 64; c.height = 64; c.className = 'w-14 h-14';
+                    drawBirdCharacter(c.getContext('2d'), 32, 36, 18, b, 0, 0, 0);
+                    card.appendChild(c);
+                    card.innerHTML += '<div class="font-bold text-xs text-slate-800 truncate w-full">' + b.name + '</div><div class="text-[10px] text-blue-600 font-bold truncate w-full mb-2">' + b.powerLabel + '</div>';
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    if (selected) { btn.className = 'w-full py-1.5 rounded-xl bg-lime-500 text-white font-bold text-xs'; btn.textContent = 'مُختار ✓'; }
+                    else if (owned) {
+                        btn.className = 'w-full py-1.5 rounded-xl bg-sky-500 text-white font-bold text-xs';
+                        btn.textContent = 'اختيار';
+                        btn.onclick = function() { state.selectedBirdId = b.id; saveState(); updateHUD(); renderShop(); };
+                    } else {
+                        btn.className = 'w-full py-1.5 rounded-xl font-bold text-xs ' + (state.coins >= b.price ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-500');
+                        btn.textContent = 'شراء ' + b.price;
+                        btn.onclick = function() {
+                            if (state.coins >= b.price) {
+                                state.coins -= b.price; state.unlockedBirds.push(b.id); state.selectedBirdId = b.id;
+                                playSound('buy'); saveState(); updateHUD(); renderShop();
+                            } else showToast('تحتاج ' + (b.price - state.coins) + ' عملة!');
+                        };
+                    }
+                    card.appendChild(btn);
+                    grid.appendChild(card);
+                });
+            }
+
+            function renderThemesShop() {
+                const grid = document.getElementById('themesGrid');
+                grid.innerHTML = '';
+                const isBg = state.envShopTab === 'backgrounds';
+                document.getElementById('tabBgShop').className = 'env-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-black ' + (isBg ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 text-slate-700');
+                document.getElementById('tabPipeShop').className = 'env-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-black ' + (!isBg ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 text-slate-700');
+                const items = isBg ? backgrounds : pipeStyles;
+                items.forEach(function(item) {
+                    const owned = (isBg ? state.unlockedBackgrounds : state.unlockedPipes).indexOf(item.id) !== -1;
+                    const selected = (isBg ? state.selectedBackgroundId : state.selectedPipeId) === item.id;
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-2xl p-3 border-2 flex flex-col gap-2 ' + (selected ? 'border-emerald-500' : 'border-slate-200');
+                    const prev = document.createElement('div');
+                    prev.className = 'h-16 rounded-xl border';
+                    if (isBg) prev.style.background = 'linear-gradient(to bottom,' + item.skyTop + ',' + item.skyBot + ')';
+                    else prev.style.background = 'linear-gradient(to right,' + item.pipeGrad.join(',') + ')';
+                    card.appendChild(prev);
+                    card.innerHTML += '<div class="font-black text-sm text-slate-800 text-center truncate">' + item.name + '</div>';
+                    const btn = document.createElement('button'); btn.type = 'button';
+                    if (selected) { btn.className = 'w-full py-1.5 rounded-xl bg-emerald-600 text-white font-bold text-xs'; btn.textContent = 'مُختار ✓'; }
+                    else if (owned) {
+                        btn.className = 'w-full py-1.5 rounded-xl bg-sky-500 text-white font-bold text-xs'; btn.textContent = 'تفعيل';
+                        btn.onclick = function() {
+                            if (isBg) state.selectedBackgroundId = item.id; else state.selectedPipeId = item.id;
+                            saveState(); renderThemesShop();
+                        };
+                    } else {
+                        btn.className = 'w-full py-1.5 rounded-xl font-bold text-xs ' + (state.coins >= item.price ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-500');
+                        btn.textContent = 'شراء ' + item.price;
+                        btn.onclick = function() {
+                            if (state.coins >= item.price) {
+                                state.coins -= item.price;
+                                if (isBg) { state.unlockedBackgrounds.push(item.id); state.selectedBackgroundId = item.id; }
+                                else { state.unlockedPipes.push(item.id); state.selectedPipeId = item.id; }
+                                playSound('buy'); saveState(); updateHUD(); renderThemesShop();
+                            } else showToast('تحتاج ' + (item.price - state.coins) + ' عملة!');
+                        };
+                    }
+                    card.appendChild(btn);
+                    grid.appendChild(card);
+                });
+            }
+
+            function renderLeaderboard() {
+                const list = document.getElementById('leaderboardList');
+                document.getElementById('playerNameInput').value = state.playerName;
+                list.innerHTML = '';
+                state.leaderboard.slice().sort(function(a, b) { return b.score - a.score; }).forEach(function(entry, idx) {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between p-2.5 rounded-2xl border bg-slate-50 border-slate-200';
+                    row.innerHTML = '<div class="font-black text-sm text-slate-800">#' + (idx + 1) + ' ' + entry.name + '</div><div class="font-black text-amber-600">' + entry.score + ' نقطة</div>';
+                    list.appendChild(row);
+                });
+            }
+
+            canvas.addEventListener('pointerdown', function(e) { e.preventDefault(); jump(); });
+            document.getElementById('btnStartPlay').addEventListener('click', startGame);
+            document.getElementById('btnRetry').addEventListener('click', startGame);
+            document.getElementById('btnGoHome').addEventListener('click', function() {
+                gameMode = 'START';
+                document.getElementById('gameOverScreen').classList.add('hidden');
+                document.getElementById('startScreen').classList.remove('hidden');
+                resetGame();
+            });
+            document.getElementById('btnToggleMute').addEventListener('click', function() { state.muted = !state.muted; if (state.muted) stopGameOverSound(); saveState(); updateHUD(); });
+            document.getElementById('gameOverAudioInput').addEventListener('change', function(e) {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                if (customGameOverAudioUrl) { try { URL.revokeObjectURL(customGameOverAudioUrl); } catch (err) {} }
+                customGameOverAudioUrl = URL.createObjectURL(file);
+                saveCustomAudioBlob(file);
+                document.getElementById('customAudioBadge').textContent = file.name.slice(0, 14);
+                showToast('تم حفظ صوت الخسارة (5ث)');
+                playGameOverSound5s();
+            });
+            document.getElementById('btnTestGameOverAudio').addEventListener('click', function() { state.muted = false; saveState(); updateHUD(); playGameOverSound5s(); });
+            document.getElementById('btnGhostMode').addEventListener('click', function() {
+                const activeBird = getBirdById(state.selectedBirdId);
+                if (gameMode === 'PLAYING' && activeBird.isEmperor && !ghostModeActive && ghostCooldown <= 0) {
+                    ghostModeActive = true; ghostModeTimer = 3.0; playSound('buy');
+                }
+            });
+            document.getElementById('btnOpenShop').addEventListener('click', function() { document.getElementById('shopModal').classList.remove('hidden'); renderShop(); });
+            document.getElementById('btnGoShop').addEventListener('click', function() { document.getElementById('gameOverScreen').classList.add('hidden'); document.getElementById('shopModal').classList.remove('hidden'); renderShop(); });
+            document.getElementById('btnCloseShop').addEventListener('click', function() { document.getElementById('shopModal').classList.add('hidden'); });
+            document.getElementById('btnOpenThemesShop').addEventListener('click', function() { document.getElementById('themesShopModal').classList.remove('hidden'); renderThemesShop(); });
+            document.getElementById('btnCloseThemesShop').addEventListener('click', function() { document.getElementById('themesShopModal').classList.add('hidden'); });
+            document.getElementById('tabBgShop').addEventListener('click', function() { state.envShopTab = 'backgrounds'; renderThemesShop(); });
+            document.getElementById('tabPipeShop').addEventListener('click', function() { state.envShopTab = 'pipes'; renderThemesShop(); });
+            document.getElementById('btnOpenLeaderboard').addEventListener('click', function() { document.getElementById('leaderboardModal').classList.remove('hidden'); renderLeaderboard(); });
+            document.getElementById('btnGoLeaderboard').addEventListener('click', function() { document.getElementById('gameOverScreen').classList.add('hidden'); document.getElementById('leaderboardModal').classList.remove('hidden'); renderLeaderboard(); });
+            document.getElementById('btnCloseLeaderboard').addEventListener('click', function() { document.getElementById('leaderboardModal').classList.add('hidden'); });
+            document.getElementById('btnShareMobile').addEventListener('click', function() { document.getElementById('shareModal').classList.remove('hidden'); });
+            document.getElementById('btnCloseShare').addEventListener('click', function() { document.getElementById('shareModal').classList.add('hidden'); });
+            document.getElementById('btnSaveName').addEventListener('click', function() {
+                const v = document.getElementById('playerNameInput').value.trim();
+                if (v) { state.playerName = v; saveState(); renderLeaderboard(); showToast('تم حفظ الاسم'); }
+            });
+            document.getElementById('btnNativeShare').addEventListener('click', function() {
+                const text = 'جرّب لعبة القناص بيرد! أعلى نتيجة: ' + state.bestScore;
+                if (navigator.share) navigator.share({ title: 'القناص بيرد', text: text, url: window.location.href }).catch(function() {});
+                else showToast('انسخ رابط الصفحة لمشاركتها');
+            });
+            document.getElementById('btnDownloadHtml').addEventListener('click', function() {
+                const blob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = url; a.download = 'qannas_bird.html';
+                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+            });
+            document.querySelectorAll('.shop-filter-btn').forEach(function(btn) {
+                btn.addEventListener('click', function() { state.shopFilter = this.dataset.filter; renderShop(); });
+            });
+            document.querySelectorAll('.diff-btn').forEach(function(btn) {
+                btn.addEventListener('click', function() { state.difficulty = this.dataset.diff; saveState(); updateHUD(); });
+            });
+            window.addEventListener('keydown', function(e) {
+                if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+                if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); if (gameMode === 'GAMEOVER') startGame(); else jump(); }
+                else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+                    const activeBird = getBirdById(state.selectedBirdId);
+                    if (gameMode === 'PLAYING' && activeBird.isEmperor && !ghostModeActive && ghostCooldown <= 0) { ghostModeActive = true; ghostModeTimer = 3.0; playSound('buy'); }
+                }
+            });
+
+            updateHUD(); resetGame(); loop();
+        })();
+    </script>
+</body>
+</html>
